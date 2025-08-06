@@ -1,19 +1,23 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { WorkflowEditor } from './pages/WorkflowEditor';
-import { WorkflowList } from './pages/WorkflowList';
-import { Execution } from './pages/Execution';
-import { Settings } from './pages/Settings';
+import React from "react";
+import { Routes, Route } from "react-router-dom";
+import AppLayout from "./layout/AppLayout";
+import Dashboard from "./pages/Dashboard/Dashboard";
+import Editor from "./pages/Editor/Editor";
+import Management from "./pages/Management/Management";
+import WorkflowEditor from "./pages/Editor/WorkflowEditor";
 
 export const AppRoutes: React.FC = () => {
-  return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/workflows" replace />} />
-      <Route path="/workflows" element={<WorkflowList />} />
-      <Route path="/workflows/:id/edit" element={<WorkflowEditor />} />
-      <Route path="/workflows/new" element={<WorkflowEditor />} />
-      <Route path="/execution/:id" element={<Execution />} />
-      <Route path="/settings" element={<Settings />} />
-    </Routes>
-  );
+    return (
+        <Routes>
+            <Route path="/" element={<AppLayout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="editor" element={<Editor />} />
+                <Route
+                    path="editor/workflow/:templateId"
+                    element={<WorkflowEditor />}
+                />
+                <Route path="management" element={<Management />} />
+            </Route>
+        </Routes>
+    );
 };
