@@ -1,0 +1,50 @@
+.execution-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+
+.execution-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.execution-header h1 {
+  margin: 0;
+  font-size: 28px;
+  color: #333;
+}
+
+.execution-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.tab {
+  padding: 8px 16px;
+  border: 1px solid #e5e5e5;
+  background: white;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab:hover {
+  background: #f5f5f5;
+}
+
+.tab.active {
+  background: #1976d2;
+  color: white;
+  border-color: #1976d2;
+}
+
+.execution-content {
+  flex: 1;
+  overflow: hidden;
+}
