@@ -202,26 +202,18 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
 
     const availableVariables = useMemo(() => {
         if (!selectedNode || !allNodes || !edges) return [];
-
-        // このノードに接続されている上流のノードから変数を取得
         const variables: string[] = [];
         const incomingEdges = edges.filter(
             (edge) => edge.target === selectedNode.id
         );
-
         incomingEdges.forEach((edge) => {
             const sourceNode = allNodes.find((node) => node.id === edge.source);
             if (sourceNode) {
                 const sourceDef = getNodeTypeById(sourceNode.type);
-
-                // ソースノードの出力を取得
                 if (sourceDef?.outputs && sourceDef.outputs.length > 0) {
-                    // エッジで指定された具体的な出力、または最初の出力を使用
                     const outputId =
                         edge.sourceHandle || sourceDef.outputs[0].id;
                     variables.push(`${sourceNode.id}.${outputId}`);
-
-                    // 複数の出力がある場合は、すべての出力を利用可能にする
                     sourceDef.outputs.forEach((output) => {
                         const variableName = `${sourceNode.id}.${output.id}`;
                         if (variables.indexOf(variableName) === -1) {
@@ -229,13 +221,11 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                         }
                     });
                 } else {
-                    // デフォルトの出力
                     variables.push(`${sourceNode.id}.output`);
                 }
             }
         });
-
-        return [...new Set(variables)]; // 重複を除去
+        return [...new Set(variables)];
     }, [selectedNode, allNodes, edges]);
 
     const handlePropertyChange = (propertyId: string, value: any) => {
@@ -243,7 +233,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
             onNodePropertyChange(selectedNode.id, propertyId, value);
         }
     };
-
     const handleLegacyInputChange = (
         e: React.ChangeEvent<
             HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -275,7 +264,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                     </div>
                 ) : (
                     <div>
-                        {/* ノードヘッダー */}
                         <div className="p-3 bg-light border-bottom">
                             <div className="d-flex align-items-center">
                                 <div
@@ -303,7 +291,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                             </div>
                         </div>
 
-                        {/* データフロー情報 */}
                         {availableVariables.length > 0 && (
                             <div className="p-3 border-bottom bg-info bg-opacity-10">
                                 <h6 className="mb-2 d-flex align-items-center text-info">
@@ -312,7 +299,7 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                 </h6>
                                 <div className="mb-2">
                                     {availableVariables.map(
-                                        (variable, index) => {
+                                        (variable: string) => {
                                             const [nodeId, outputId] =
                                                 variable.split(".");
                                             const sourceNode = allNodes.find(
@@ -321,7 +308,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                             const sourceName = sourceNode
                                                 ? sourceNode.name
                                                 : nodeId;
-
                                             return (
                                                 <div
                                                     key={variable}
@@ -354,7 +340,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                             </div>
                         )}
 
-                        {/* 入力ポート情報 */}
                         {nodeDefinition?.inputs &&
                             nodeDefinition.inputs.length > 0 && (
                                 <div className="p-3 border-bottom">
@@ -362,63 +347,36 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                         <i className="bi bi-arrow-right-circle me-2"></i>
                                         入力ポート
                                     </h6>
-                                    {nodeDefinition.inputs.map((input) => {
-                                        // このノードに接続されているエッジを確認
+                                    {nodeDefinition.inputs.map((input: any) => {
                                         const incomingEdges = edges.filter(
                                             (edge) =>
                                                 edge.target === selectedNode.id
                                         );
-
-                                        // この入力ポートに対応するエッジを探す
-                                        const connectedEdge =
-                                            incomingEdges.find((edge) => {
-                                                // targetHandle が指定されている場合はそれに合致するかチェック
+                                        let connectedEdges =
+                                            incomingEdges.filter((edge) => {
                                                 if (edge.targetHandle) {
                                                     return (
                                                         edge.targetHandle ===
                                                         input.id
                                                     );
                                                 }
-                                                // targetHandle が未指定の場合、最初の入力ポートにマッチング
                                                 return (
                                                     nodeDefinition?.inputs?.[0]
                                                         ?.id === input.id
                                                 );
                                             });
-
-                                        // 接続されたエッジがある場合、対応する変数を取得
-                                        let sourceVariable = null;
-                                        if (connectedEdge) {
-                                            const sourceNode = allNodes.find(
-                                                (node) =>
-                                                    node.id ===
-                                                    connectedEdge.source
-                                            );
-                                            if (sourceNode) {
-                                                const sourceDef =
-                                                    getNodeTypeById(
-                                                        sourceNode.type
-                                                    );
-                                                const outputId =
-                                                    connectedEdge.sourceHandle ||
-                                                    sourceDef?.outputs?.[0]
-                                                        ?.id ||
-                                                    "output";
-                                                sourceVariable = `${sourceNode.id}.${outputId}`;
-                                            }
-                                        }
-
-                                        // 入力ポートが1つだけの場合、任意のエッジ接続を許可
                                         if (
-                                            !sourceVariable &&
                                             nodeDefinition?.inputs?.length ===
                                                 1 &&
+                                            connectedEdges.length === 0 &&
                                             incomingEdges.length > 0
                                         ) {
-                                            const edge = incomingEdges[0];
+                                            connectedEdges = incomingEdges;
+                                        }
+                                        const sourceVariables: string[] = [];
+                                        connectedEdges.forEach((edge) => {
                                             const sourceNode = allNodes.find(
-                                                (node) =>
-                                                    node.id === edge.source
+                                                (n) => n.id === edge.source
                                             );
                                             if (sourceNode) {
                                                 const sourceDef =
@@ -430,29 +388,24 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                     sourceDef?.outputs?.[0]
                                                         ?.id ||
                                                     "output";
-                                                sourceVariable = `${sourceNode.id}.${outputId}`;
+                                                sourceVariables.push(
+                                                    `${sourceNode.id}.${outputId}`
+                                                );
                                             }
-                                        }
-
-                                        const isConnected = !!sourceVariable;
-
-                                        // 型不一致チェック（開始ノードの場合は動的にinputTypeを使用）
-                                        let typeError = null;
-                                        if (isConnected && sourceVariable) {
-                                            const [
-                                                sourceNodeId,
-                                                sourceOutputId,
-                                            ] = sourceVariable.split(".");
-                                            const sourceNode = allNodes.find(
-                                                (n) => n.id === sourceNodeId
+                                        });
+                                        const isConnected =
+                                            sourceVariables.length > 0;
+                                        const typeErrors: string[] = [];
+                                        sourceVariables.forEach((sv) => {
+                                            const [srcNodeId, srcOutputId] =
+                                                sv.split(".");
+                                            const srcNode = allNodes.find(
+                                                (n) => n.id === srcNodeId
                                             );
-                                            if (sourceNode) {
-                                                if (
-                                                    sourceNode.type === "start"
-                                                ) {
-                                                    // 開始ノードの出力タイプ
+                                            if (srcNode) {
+                                                if (srcNode.type === "start") {
                                                     const sourceType =
-                                                        sourceNode.properties
+                                                        srcNode.properties
                                                             .inputType;
                                                     if (
                                                         !isTypeCompatible(
@@ -460,38 +413,41 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                             input.type
                                                         )
                                                     ) {
-                                                        typeError = `型が互換性がありません: ${sourceType} → ${input.type}`;
+                                                        typeErrors.push(
+                                                            `${srcNode.name}: ${sourceType} → ${input.type}`
+                                                        );
                                                     }
                                                 } else {
                                                     const validation =
                                                         validateEdgeConnection(
-                                                            sourceNode.type,
-                                                            sourceOutputId,
+                                                            srcNode.type,
+                                                            srcOutputId,
                                                             selectedNode.type,
                                                             input.id
                                                         );
                                                     if (!validation.valid) {
-                                                        typeError =
-                                                            validation.error;
+                                                        typeErrors.push(
+                                                            `${srcNode.name}: ${validation.error}`
+                                                        );
                                                     }
                                                 }
                                             }
-                                        }
-
-                                        // 型表示
-                                        let displayType = input.type;
-                                        if (isConnected && sourceVariable) {
+                                        });
+                                        // 各接続の型を算出
+                                        const variableTypeMap: Record<
+                                            string,
+                                            string
+                                        > = {};
+                                        sourceVariables.forEach((sv) => {
                                             const [srcNodeId, srcOutputId] =
-                                                sourceVariable.split(".");
+                                                sv.split(".");
                                             const srcNode = allNodes.find(
                                                 (n) => n.id === srcNodeId
                                             );
                                             if (srcNode) {
                                                 if (srcNode.type === "start") {
-                                                    // 開始ノードはinputTypeを出力タイプとして表示
-                                                    displayType =
-                                                        srcNode.properties
-                                                            .inputType;
+                                                    variableTypeMap[sv] =
+                                                        srcNode.properties.inputType;
                                                 } else {
                                                     const srcDef =
                                                         getNodeTypeById(
@@ -504,14 +460,16 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                                 srcOutputId
                                                         ) ||
                                                         srcDef?.outputs?.[0];
-                                                    if (outDef) {
-                                                        displayType =
-                                                            outDef.type;
-                                                    }
+                                                    variableTypeMap[sv] =
+                                                        outDef?.type ||
+                                                        input.type;
                                                 }
+                                            } else {
+                                                variableTypeMap[sv] =
+                                                    input.type;
                                             }
-                                        }
-
+                                        });
+                                        const expectedType = input.type;
                                         return (
                                             <div
                                                 key={input.id}
@@ -531,7 +489,7 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                                     "0.7rem",
                                                             }}
                                                         >
-                                                            {displayType}
+                                                            {expectedType}
                                                         </span>
                                                         <div className="flex-grow-1 min-width-0">
                                                             <strong className="text-success">
@@ -565,60 +523,79 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                             : "未接続"}
                                                     </span>
                                                 </div>
-
-                                                {isConnected &&
-                                                    sourceVariable && (
-                                                        <div className="mt-2 p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25">
-                                                            <div className="d-flex align-items-center mb-2">
-                                                                <i className="bi bi-arrow-right text-success me-2"></i>
-                                                                <small className="text-success fw-semibold">
-                                                                    受信データ:
-                                                                </small>
-                                                            </div>
-                                                            <div className="d-flex flex-column gap-1">
-                                                                <code
-                                                                    className="text-success bg-white px-2 py-1 rounded border d-inline-block"
-                                                                    style={{
-                                                                        fontSize:
-                                                                            "0.75rem",
-                                                                        wordBreak:
-                                                                            "break-all",
-                                                                    }}
-                                                                >
-                                                                    {`{{${sourceVariable}}}`}
-                                                                </code>
-                                                                {sourceVariable && (
-                                                                    <small className="text-muted">
-                                                                        {(() => {
-                                                                            const [
-                                                                                nodeId,
-                                                                            ] =
-                                                                                sourceVariable.split(
-                                                                                    "."
-                                                                                );
-                                                                            if (
-                                                                                nodeId ===
-                                                                                "previous"
-                                                                            )
-                                                                                return "直前のノードから";
-                                                                            const sourceNode =
-                                                                                allNodes.find(
-                                                                                    (
-                                                                                        n
-                                                                                    ) =>
-                                                                                        n.id ===
-                                                                                        nodeId
-                                                                                );
-                                                                            return sourceNode
-                                                                                ? `「${sourceNode.name}」から`
-                                                                                : nodeId;
-                                                                        })()}
-                                                                    </small>
-                                                                )}
-                                                            </div>
+                                                {isConnected && (
+                                                    <div className="mt-2 p-2 rounded bg-success bg-opacity-10 border border-success border-opacity-25">
+                                                        <div className="d-flex align-items-center mb-2">
+                                                            <i className="bi bi-arrow-right text-success me-2"></i>
+                                                            <small className="text-success fw-semibold">
+                                                                受信データ (
+                                                                {
+                                                                    sourceVariables.length
+                                                                }
+                                                                )
+                                                            </small>
                                                         </div>
-                                                    )}
-
+                                                        <div className="d-flex flex-column gap-2">
+                                                            {sourceVariables.map(
+                                                                (sv) => {
+                                                                    const [
+                                                                        nid,
+                                                                    ] =
+                                                                        sv.split(
+                                                                            "."
+                                                                        );
+                                                                    const srcNode =
+                                                                        allNodes.find(
+                                                                            (
+                                                                                n
+                                                                            ) =>
+                                                                                n.id ===
+                                                                                nid
+                                                                        );
+                                                                    return (
+                                                                        <div
+                                                                            key={
+                                                                                sv
+                                                                            }
+                                                                            className="d-flex flex-column"
+                                                                        >
+                                                                            <div className="d-flex align-items-center gap-2 mb-1">
+                                                                                <span
+                                                                                    className="badge bg-success-subtle text-success border border-success border-opacity-25"
+                                                                                    style={{
+                                                                                        fontSize:
+                                                                                            "0.6rem",
+                                                                                    }}
+                                                                                >
+                                                                                    {variableTypeMap[
+                                                                                        sv
+                                                                                    ] ||
+                                                                                        expectedType}
+                                                                                </span>
+                                                                                <code
+                                                                                    className="text-success bg-white px-2 py-1 rounded border d-inline-block"
+                                                                                    style={{
+                                                                                        fontSize:
+                                                                                            "0.75rem",
+                                                                                        wordBreak:
+                                                                                            "break-all",
+                                                                                    }}
+                                                                                >
+                                                                                    {`{{${sv}}}`}
+                                                                                </code>
+                                                                            </div>
+                                                                            <small className="text-muted">
+                                                                                {srcNode
+                                                                                    ? `「${srcNode.name}」から`
+                                                                                    : nid}
+                                                                            </small>
+                                                                        </div>
+                                                                    );
+                                                                }
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 {!isConnected &&
                                                     input.required && (
                                                         <div className="mt-2 p-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-25">
@@ -628,14 +605,29 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                                             </small>
                                                         </div>
                                                     )}
-
-                                                {typeError && (
+                                                {typeErrors.length > 0 && (
                                                     <div className="mt-2 p-2 rounded bg-danger bg-opacity-10 border border-danger border-opacity-25">
-                                                        <small className="text-danger">
+                                                        <small className="text-danger d-block mb-1">
                                                             <i className="bi bi-x-circle me-1"></i>
-                                                            型エラー:{" "}
-                                                            {typeError}
+                                                            型エラー (
+                                                            {typeErrors.length})
                                                         </small>
+                                                        <ul className="mb-0 ps-3">
+                                                            {typeErrors.map(
+                                                                (e, i) => (
+                                                                    <li
+                                                                        key={i}
+                                                                        className="text-danger"
+                                                                        style={{
+                                                                            fontSize:
+                                                                                "0.7rem",
+                                                                        }}
+                                                                    >
+                                                                        {e}
+                                                                    </li>
+                                                                )
+                                                            )}
+                                                        </ul>
                                                     </div>
                                                 )}
                                             </div>
@@ -644,7 +636,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                 </div>
                             )}
 
-                        {/* プロパティ設定 */}
                         <div className="p-3">
                             <h6 className="mb-3 d-flex align-items-center">
                                 <i className="bi bi-sliders me-2"></i>
@@ -654,7 +645,7 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                             nodeDefinition.properties.length > 0 ? (
                                 <form>
                                     {nodeDefinition.properties.map(
-                                        (property) => (
+                                        (property: any) => (
                                             <PropertyEditor
                                                 key={property.id}
                                                 property={property}
@@ -681,7 +672,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                     )}
                                 </form>
                             ) : (
-                                /* レガシーシステムのフォールバック */
                                 <form>
                                     {templateId === "image-analysis" && (
                                         <ImageAnalysisOptions
@@ -699,7 +689,6 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                             )}
                         </div>
 
-                        {/* 出力ポート情報 */}
                         {nodeDefinition?.outputs && (
                             <div className="p-3 border-top bg-warning bg-opacity-10">
                                 <h6 className="mb-2 d-flex align-items-center text-warning-emphasis">
@@ -726,31 +715,35 @@ const PropertyPanel: React.FC<PropertyPanelProps> = ({
                                         </div>
                                     </div>
                                 ) : (
-                                    nodeDefinition.outputs.map((output) => (
-                                        <div
-                                            key={output.id}
-                                            className="d-flex align-items-center mb-2 p-2 rounded bg-light"
-                                        >
-                                            <span
-                                                className="badge bg-warning me-2"
-                                                style={{ fontSize: "0.7rem" }}
+                                    nodeDefinition.outputs.map(
+                                        (output: any) => (
+                                            <div
+                                                key={output.id}
+                                                className="d-flex align-items-center mb-2 p-2 rounded bg-light"
                                             >
-                                                {output.type}
-                                            </span>
-                                            <div>
-                                                <small>
-                                                    <strong>
-                                                        {output.name}
-                                                    </strong>
-                                                </small>
-                                                <br />
-                                                <small className="text-muted">
-                                                    変数名:{" "}
-                                                    <code>{`{{${selectedNode.id}.${output.id}}}`}</code>
-                                                </small>
+                                                <span
+                                                    className="badge bg-warning me-2"
+                                                    style={{
+                                                        fontSize: "0.7rem",
+                                                    }}
+                                                >
+                                                    {output.type}
+                                                </span>
+                                                <div>
+                                                    <small>
+                                                        <strong>
+                                                            {output.name}
+                                                        </strong>
+                                                    </small>
+                                                    <br />
+                                                    <small className="text-muted">
+                                                        変数名:{" "}
+                                                        <code>{`{{${selectedNode.id}.${output.id}}}`}</code>
+                                                    </small>
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))
+                                        )
+                                    )
                                 )}
                                 <small className="text-muted">
                                     <i className="bi bi-info-circle me-1"></i>
