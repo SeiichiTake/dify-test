@@ -1,16 +1,24 @@
 export interface NodeInputDefinition {
   id: string;
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'file' | 'image' | 'any';
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'file' | 'image' | 'pdf' | 'any';
   required: boolean;
   description?: string;
   variable?: boolean; // 変数として他のノードから受け取れるか
 }
 
+export interface StartNodeInput {
+  id: string;
+  name: string;
+  type: 'string' | 'image' | 'pdf' | 'file' | 'number' | 'boolean' | 'object';
+  description?: string;
+  required?: boolean;
+}
+
 export interface NodeOutputDefinition {
   id: string;
   name: string;
-  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'file' | 'image' | 'any';
+  type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'file' | 'image' | 'pdf' | 'any';
   description?: string;
 }
 
@@ -41,6 +49,7 @@ export interface NodeTypeDefinition {
   outputs?: NodeOutputDefinition[];
   properties?: NodePropertyDefinition[];
   defaultProperties: any;
+  generateOutputs?: (properties: any) => NodeOutputDefinition[]; // 動的出力生成関数
 }
 
 export const NODE_CATEGORIES = {
@@ -61,12 +70,31 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
     color: '#28a745',
     description: 'ワークフローの開始点',
     defaultProperties: {
-      inputType: 'text',
-      name: 'スタート'
+      name: 'スタート',
+      inputs: [
+        {
+          id: 'input_1',
+          name: '入力1',
+          type: 'string',
+          description: 'テキスト入力',
+          required: true
+        }
+      ]
     },
-    outputs: [
-      { id: 'output', name: '出力', type: 'any', description: 'ワークフローの入力データ（タイプはinputTypeプロパティに依存）' }
-    ],
+    generateOutputs: (properties: any) => {
+      if (properties.inputs && Array.isArray(properties.inputs)) {
+        return properties.inputs.map((input: StartNodeInput) => ({
+          id: input.id,
+          name: input.name,
+          type: input.type,
+          description: input.description || `${input.name}の値`
+        }));
+      }
+      // フォールバック: デフォルトの単一出力
+      return [
+        { id: 'output', name: '出力', type: 'string', description: 'ワークフローの入力データ' }
+      ];
+    },
     properties: [
       {
         id: 'name',
@@ -75,19 +103,6 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
         required: true,
         defaultValue: 'スタート',
         description: 'ノードの名前'
-      },
-      {
-        id: 'inputType',
-        name: '入力タイプ',
-        type: 'select',
-        required: true,
-        defaultValue: 'text',
-        options: [
-          { value: 'text', label: 'テキスト' },
-          { value: 'image', label: '画像' },
-          { value: 'pdf', label: 'PDF' }
-        ],
-        description: 'ワークフローで受け付ける入力の種類'
       }
     ]
   },
@@ -106,7 +121,7 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
       maxTokens: 4000,
       systemPrompt: 'あなたは親切で有能なアシスタントです。',
       userPrompt: '{{input}}について詳しく説明してください。',
-      outputType: 'text'
+  outputType: 'string'
     },
     inputs: [
       { id: 'input', name: '入力', type: 'any', required: true, variable: true, description: '処理するデータ' }
@@ -126,7 +141,8 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
           { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
           { value: 'claude-3-sonnet', label: 'Claude 3 Sonnet' },
           { value: 'claude-3-haiku', label: 'Claude 3 Haiku' },
-          { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' }
+          { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' },
+          { value: 'whisper', label: 'Whisper (音声認識)' }
         ]
       },
       {
@@ -174,9 +190,9 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
         name: '出力タイプ',
         type: 'select',
         required: true,
-        defaultValue: 'text',
+  defaultValue: 'string',
         options: [
-          { value: 'text', label: 'テキスト' },
+          { value: 'string', label: 'テキスト' },
           { value: 'image', label: '画像' },
           { value: 'pdf', label: 'PDF' }
         ],
@@ -395,7 +411,7 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
     color: '#dc3545',
     description: 'ワークフローの終了点',
     defaultProperties: {
-      outputFormat: 'text'
+  outputFormat: 'string'
     },
     inputs: [
       { id: 'result', name: '結果', type: 'any', required: true, variable: true, description: '最終的な出力' }
@@ -406,9 +422,9 @@ export const NODE_TYPES: NodeTypeDefinition[] = [
         name: '出力形式',
         type: 'select',
         required: true,
-        defaultValue: 'text',
+  defaultValue: 'string',
         options: [
-          { value: 'text', label: 'テキスト' },
+          { value: 'string', label: 'テキスト' },
           { value: 'json', label: 'JSON' },
           { value: 'html', label: 'HTML' }
         ]
@@ -423,4 +439,17 @@ export const getNodeTypeById = (id: string): NodeTypeDefinition | undefined => {
 
 export const getNodeTypesByCategory = (category: string): NodeTypeDefinition[] => {
   return NODE_TYPES.filter(nodeType => nodeType.category === category);
+};
+
+export const getNodeOutputs = (nodeType: string, properties?: any): NodeOutputDefinition[] => {
+  const nodeDefinition = getNodeTypeById(nodeType);
+  if (!nodeDefinition) return [];
+
+  // 動的出力生成関数がある場合はそれを使用
+  if (nodeDefinition.generateOutputs && properties) {
+    return nodeDefinition.generateOutputs(properties);
+  }
+
+  // 静的出力定義を返す
+  return nodeDefinition.outputs || [];
 };

@@ -128,7 +128,8 @@ const WorkflowCanvasInner: React.FC<WorkflowCanvasProps> = ({
                     sourceNodeType,
                     sourceOutputId,
                     targetNodeType,
-                    targetInputId
+                    targetInputId,
+                    sourceNode.data?.properties
                 );
                 
                 if (!validation.valid) {

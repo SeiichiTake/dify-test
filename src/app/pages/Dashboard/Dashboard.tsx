@@ -10,10 +10,16 @@ const Dashboard: React.FC = () => {
             template: "image-analysis",
         },
         {
+            id: 2,
+            name: "文書生成デモ",
+            description: "テーマに基づいて文書構成の提案と要約ドキュメントを生成します。",
+            template: "document-generation",
+        },
+        {
             id: 3,
-            name: "条件分岐処理デモ",
-            description: "数値入力に基づいて条件分岐処理を行います。",
-            template: "conditional-processing",
+            name: "議事録作成デモ",
+            description: "会議テキストから構造化された議事録を自動生成します。",
+            template: "meeting-minutes",
         },
     ];
 

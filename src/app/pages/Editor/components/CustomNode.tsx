@@ -1,6 +1,6 @@
 import React from "react";
 import { Handle, Position, NodeProps } from "reactflow";
-import { NODE_TYPES, getNodeTypeById } from "../types/nodeTypes";
+import { NODE_TYPES, getNodeTypeById, getNodeOutputs } from "../types/nodeTypes";
 
 interface CustomNodeData {
     name: string;
@@ -74,26 +74,10 @@ const CustomNode: React.FC<NodeProps<CustomNodeData>> = ({ id, data }) => {
 
     // 出力ハンドルを描画
     const renderOutputHandles = () => {
-        if (!nodeDefinition?.outputs || nodeDefinition.outputs.length === 0) {
-            // 開始ノードは入力タイプに応じて出力ポートを動的に表示
-            if (data.nodeType === "start") {
-                const outputType = data.properties.inputType || "any";
-                return (
-                    <Handle
-                        type="source"
-                        position={Position.Right}
-                        id="output"
-                        style={{
-                            background: "#555",
-                            width: "8px",
-                            height: "8px",
-                            top: "40px",
-                        }}
-                        title={`出力 (${outputType})`}
-                    />
-                );
-            }
-
+        // 動的出力を取得（スタートノードなど）
+        const outputs = getNodeOutputs(data.nodeType, data.properties);
+        
+        if (!outputs || outputs.length === 0) {
             return null;
         }
 
@@ -131,7 +115,8 @@ const CustomNode: React.FC<NodeProps<CustomNodeData>> = ({ id, data }) => {
             );
         }
 
-        return nodeDefinition.outputs.map((output, index) => (
+        // スタートノードや他のノードの動的出力ハンドル
+        return outputs.map((output, index) => (
             <Handle
                 key={`output-${output.id}`}
                 type="source"
@@ -143,14 +128,15 @@ const CustomNode: React.FC<NodeProps<CustomNodeData>> = ({ id, data }) => {
                     width: "8px",
                     height: "8px",
                 }}
-                title={output.name}
+                title={`${output.name} (${output.type})`}
             />
         ));
     };
 
     const getNodeHeight = () => {
         const inputCount = nodeDefinition?.inputs?.length || 0;
-        const outputCount = nodeDefinition?.outputs?.length || 0;
+        const outputs = getNodeOutputs(data.nodeType, data.properties);
+        const outputCount = outputs?.length || 0;
         const maxPorts = Math.max(inputCount, outputCount);
         return Math.max(80, 60 + maxPorts * 20);
     };
@@ -196,8 +182,10 @@ const CustomNode: React.FC<NodeProps<CustomNodeData>> = ({ id, data }) => {
                     )}
 
                 {/* 出力があることを示すアイコン */}
-                {nodeDefinition?.outputs &&
-                    nodeDefinition?.outputs.length > 0 && (
+                {(() => {
+                    const outputs = getNodeOutputs(data.nodeType, data.properties);
+                    return outputs && outputs.length > 0;
+                })() && (
                         <div
                             style={{
                                 position: "absolute",

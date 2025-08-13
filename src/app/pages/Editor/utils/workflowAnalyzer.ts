@@ -1,5 +1,5 @@
 import { Node, Edge } from 'reactflow';
-import { getNodeTypeById } from '../types/nodeTypes';
+import { getNodeTypeById, getNodeOutputs } from '../types/nodeTypes';
 
 export interface WorkflowNode {
   id: string;
@@ -48,7 +48,8 @@ export function validateEdgeConnection(
   sourceNodeType: string, 
   sourceOutputId: string,
   targetNodeType: string, 
-  targetInputId: string
+  targetInputId: string,
+  sourceNodeProperties?: any
 ): { valid: boolean; error?: string } {
   const sourceDef = getNodeTypeById(sourceNodeType);
   const targetDef = getNodeTypeById(targetNodeType);
@@ -57,9 +58,12 @@ export function validateEdgeConnection(
     return { valid: false, error: 'ノード定義が見つかりません' };
   }
   
+  // 動的出力を取得（スタートノードなどの場合）
+  const sourceOutputs = getNodeOutputs(sourceNodeType, sourceNodeProperties);
+  
   // 出力定義を取得
-  const sourceOutput = sourceDef.outputs?.find(o => o.id === sourceOutputId) || 
-                       (sourceDef.outputs?.length ? sourceDef.outputs[0] : null);
+  const sourceOutput = sourceOutputs?.find(o => o.id === sourceOutputId) || 
+                       (sourceOutputs?.length ? sourceOutputs[0] : null);
   
   // 入力定義を取得
   const targetInput = targetDef.inputs?.find(i => i.id === targetInputId) ||
@@ -100,15 +104,18 @@ export class WorkflowAnalyzer {
       const targetNode = nodes.find(n => n.id === edge.target);
       
       if (sourceNode && targetNode) {
-        const sourceNodeDef = getNodeTypeById(sourceNode.data?.nodeType || sourceNode.type);
+        const sourceNodeType = sourceNode.data?.nodeType || sourceNode.type;
         const targetNodeDef = getNodeTypeById(targetNode.data?.nodeType || targetNode.type);
+        
+        // 動的出力を取得
+        const sourceOutputs = getNodeOutputs(sourceNodeType, sourceNode.data?.properties);
         
         // ソースノードの出力を特定
         let sourceOutputId = 'output'; // デフォルト
         if (edge.sourceHandle) {
           sourceOutputId = edge.sourceHandle;
-        } else if (sourceNodeDef?.outputs && sourceNodeDef.outputs.length > 0) {
-          sourceOutputId = sourceNodeDef.outputs[0].id;
+        } else if (sourceOutputs && sourceOutputs.length > 0) {
+          sourceOutputId = sourceOutputs[0].id;
         }
         
         // ターゲットノードの入力を特定
@@ -146,61 +153,12 @@ export class WorkflowAnalyzer {
   
   /**
    * ワークフロー全体のプロンプトを自動更新
+   * 注意: 現在は自動更新を無効化。エッジで明示的に接続されたもののみを使用する。
    */
   static updateWorkflowPrompts(nodes: WorkflowNode[], edges: Edge[]): WorkflowNode[] {
-    const reactFlowNodes = nodes.map(node => ({
-      id: node.id,
-      type: node.type,
-      position: { x: 0, y: 0 }, // ダミーの位置（解析には不要）
-      data: { nodeType: node.type }
-    }));
-    
-    const connections = this.analyzeDataFlow(reactFlowNodes, edges);
-    
-    return nodes.map(node => {
-      const nodeDefinition = getNodeTypeById(node.type);
-      
-      // LLMノードの場合、userPromptを自動更新
-      if (node.type === 'llm' && node.properties) {
-        const variableRef = this.generateVariableReference(node.id, connections);
-        
-        // 既存のuserPromptが基本的なものの場合のみ更新
-        const currentPrompt = node.properties.userPrompt || '';
-        if (currentPrompt.includes('{{input}}') || currentPrompt === '' || 
-            currentPrompt === '{{input}}について詳しく説明してください。') {
-          
-          const updatedPrompt = `以下の内容を分析してください：\n\n${variableRef}`;
-          
-          return {
-            ...node,
-            properties: {
-              ...node.properties,
-              userPrompt: updatedPrompt
-            }
-          };
-        }
-      }
-      
-      // 条件分岐ノードの場合、条件を自動更新
-      if (node.type === 'if_else' && node.properties) {
-        const variableRef = this.generateVariableReference(node.id, connections);
-        
-        if (node.properties.operator === 'custom') {
-          const currentCondition = node.properties.customCondition || '';
-          if (currentCondition.includes('{{input}}')) {
-            return {
-              ...node,
-              properties: {
-                ...node.properties,
-                customCondition: currentCondition.replace(/\{\{input\}\}/g, variableRef)
-              }
-            };
-          }
-        }
-      }
-      
-      return node;
-    });
+    // 自動プロンプト更新を無効化し、ノードをそのまま返す
+    // ユーザーは手動で変数参照を設定する必要がある
+    return nodes;
   }
   
   /**

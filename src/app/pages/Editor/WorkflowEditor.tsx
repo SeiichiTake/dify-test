@@ -12,10 +12,32 @@ const imageAnalysisTemplate = {
         {
             id: "start_1",
             type: "start",
-            name: "画像入力",
+            name: "マルチ入力",
             properties: {
-                inputType: "image",
-                name: "画像入力",
+                name: "マルチ入力",
+                inputs: [
+                    {
+                        id: "image_input",
+                        name: "画像",
+                        type: "image",
+                        description: "解析する画像",
+                        required: true
+                    },
+                    {
+                        id: "description_input",
+                        name: "説明文",
+                        type: "string",
+                        description: "画像の追加説明",
+                        required: false
+                    },
+                    {
+                        id: "pdf_document",
+                        name: "参考資料",
+                        type: "pdf",
+                        description: "関連PDFドキュメント",
+                        required: false
+                    }
+                ]
             },
         },
         {
@@ -34,7 +56,8 @@ const imageAnalysisTemplate = {
             properties: {
                 model: "gpt-4o",
                 userPrompt:
-                    "以下の検出結果を要約してください：\n\n{{object_detection_1.detections}}",
+                    "接続された入力データを分析してください。\n\n" +
+                    "画像解析に基づいた総合的な要約を生成してください。",
                 outputType: "text",
             },
         },
@@ -56,8 +79,16 @@ const documentGenerationTemplate = {
             type: "start",
             name: "テーマ入力",
             properties: {
-                inputType: "text",
                 name: "テーマ入力",
+                inputs: [
+                    {
+                        id: "theme_input",
+                        name: "テーマ",
+                        type: "string",
+                        description: "文書のテーマ",
+                        required: true
+                    }
+                ]
             },
         },
         {
@@ -67,7 +98,7 @@ const documentGenerationTemplate = {
             properties: {
                 model: "gpt-4o",
                 userPrompt:
-                    "テーマ {{start_1.output}} に基づき、文書構成の提案と要約ドキュメントを生成してください。",
+                    "接続されたテーマに基づき、文書構成の提案と要約ドキュメントを生成してください。",
                 outputType: "text",
             },
         },
@@ -82,32 +113,55 @@ const documentGenerationTemplate = {
     ],
 };
 
-const conditionalProcessingTemplate = {
+const meetingMinutesTemplate = {
     nodes: [
         {
             id: "start_1",
             type: "start",
-            name: "数値入力",
+            name: "会議内容入力",
             properties: {
-                inputType: "text",
-                name: "数値入力",
+                name: "会議内容入力",
+                inputs: [
+                    {
+                        id: "meeting_transcript",
+                        name: "会議内容",
+                        type: "string",
+                        description: "会議の書き起こしテキストや議論内容",
+                        required: true
+                    },
+                    {
+                        id: "meeting_info",
+                        name: "会議情報",
+                        type: "string",
+                        description: "会議名、参加者、日時等の基本情報",
+                        required: true
+                    }
+                ]
             },
         },
         {
-            id: "llm_feedback",
+            id: "minutes_formatter",
             type: "llm",
-            name: "フィードバック生成",
+            name: "議事録整形",
             properties: {
                 model: "gpt-4o",
-                userPrompt:
-                    "入力値 {{start_1.output}} が50より大きい場合は称賛し、それ以外の場合は改善提案をしてください。",
+                userPrompt: 
+                    "以下の会議内容を構造化された議事録形式に整形してください：\n\n" +
+                    "【整形要件】\n" +
+                    "1. 議題ごとに内容を整理\n" +
+                    "2. 決定事項を明確にマーク\n" +
+                    "3. アクションアイテムを抽出\n" +
+                    "4. 次回までの宿題があれば整理\n" +
+                    "5. 参加者の発言を適切に要約\n" +
+                    "6. 読みやすい構造で出力\n\n" +
+                    "接続された会議データを基に、プロフェッショナルな議事録を作成してください。",
                 outputType: "text",
             },
         },
         {
             id: "end_1",
             type: "end",
-            name: "結果出力",
+            name: "議事録出力",
             properties: {
                 outputFormat: "text",
             },
@@ -118,7 +172,7 @@ const conditionalProcessingTemplate = {
 const templates: { [key: string]: any } = {
     "image-analysis": imageAnalysisTemplate,
     "document-generation": documentGenerationTemplate,
-    "conditional-processing": conditionalProcessingTemplate,
+    "meeting-minutes": meetingMinutesTemplate,
 };
 
 const WorkflowEditor: React.FC = () => {
