@@ -22,5 +22,10 @@
   },
   "include": [
     "src"
+  ],
+  "lib": [
+    "dom",
+    "dom.iterable",
+    "es2017"
   ]
 }
